@@ -1,0 +1,10 @@
+{
+  "/": { "title": "Jeffer Dates Drink UAE: dates, ready to drink (concept demo)", "description": "Order Jeffer Dates Drink in the UAE: 350 ml date drink packs for iftar, gifting and offices. Cash on delivery across the emirates. Concept demo.", "h1": "Dates, ready to drink." },
+  "/shop": { "title": "Shop all packs · Jeffer Dates Drink UAE", "description": "Iftar packs, Ramadan gift boxes, office cartons and reseller cartons. Filter by size and use, prices in AED.", "h1": "Shop" },
+  "/checkout": { "title": "Checkout · Jeffer Dates Drink UAE", "description": "Three short steps: your details, a delivery slot before Maghrib, and cash on delivery or a card link.", "h1": "Checkout" },
+  "/track": { "title": "Track your order · Jeffer Dates Drink UAE", "description": "Enter your JD order number to see where your delivery is.", "h1": "Track your order" },
+  "/wishlist": { "title": "Wishlist · Jeffer Dates Drink UAE", "description": "Packs you saved for later.", "h1": "Wishlist" },
+  "/account": { "title": "Your account · Jeffer Dates Drink UAE", "description": "Your orders, saved packs and delivery details on this device.", "h1": "Your account" },
+  "/resellers": { "title": "Sell Jeffer in your shop · Jeffer Dates Drink UAE", "description": "Trade prices, a Ramadan marketing kit and delivery across the UAE for groceries, cafés and home sellers.", "h1": "Sell it in your shop" },
+  "/admin": { "title": "Admin · Jeffer Dates Drink UAE", "description": "Demo dashboard: funnel, attribution, orders and leads.", "h1": "Admin" }
+}

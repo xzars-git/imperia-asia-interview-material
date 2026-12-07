@@ -93,3 +93,12 @@ FOOTER giant JEFFER wordmark across the width, links, credits
 
 - "Dark store with an amber accent" alone would be generic. What makes it Jeffer: the sky lives only inside the hero, the live Maghrib clock, and "sink and settle" motion from the sun.
 - Changed after the test: dropped the second sunset photo band (it repeated the hero idea), dropped the eyebrow label above every heading (only the hero keeps its real time label), and removed the decorative 01/02/03 except in "How ordering works", which is a real sequence.
+
+## v4 (2026-12-07): frontend-only storefront
+
+- Same concept, palette, type and motion verb. The hero is unchanged; GSAP now loads only on the home page, and CSS holds the afternoon frame until it arrives.
+- New pages follow the same system: one display line (d-xl) per page, hairline rows instead of cards for lists (categories, vouchers, steps, reviews), product cards keep the small sunset that sinks on hover.
+- Every hover answers with the verb: small targets sink 2 to 4 px, button labels roll down, nav underlines draw from the left.
+- Dialogs: the cart and the phone menu slide in as sheets; quick view and the tour settle from above.
+- Still page at rest is a decision (unchanged from v3): the live Maghrib countdown is the only idle motion.
+- Images: the product art is an honest drawing (sky, sun, bottles). The dates and palm photos are labelled placeholders.

@@ -1,108 +1,157 @@
-﻿import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Alert, Button, MenuItem, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material'
-import { aed, api, type Product } from './api'
+﻿// Demo admin (lazy-loaded with MUI, so the shop stays light). Reads and writes the same local store as the shop.
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { Alert, Button, CssBaseline, MenuItem, StyledEngineProvider, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, ThemeProvider, ToggleButton, ToggleButtonGroup, createTheme } from '@mui/material'
+import { aed } from './data/catalog'
+import { STATUSES, resetDemo, update, useProducts, useStore, type Lead, type Order, type State } from './store'
 
-type Src = { source: string; visits: number; wa_clicks: number; leads: number; orders: number; revenue_fils: number }
-type Day = { day: string; visits: number; wa_clicks: number; orders: number; revenue_fils: number }
-type Dashboard = {
-  days: number; visits: number; wa_clicks: number; click_rate: number; leads: number
-  orders: number; revenue_fils: number; aov_fils: number; order_rate: number
-  by_source: Src[]; series: Day[]
-  projection: { factor: number; wa_clicks: number | null; leads: number | null; orders: number | null; revenue_fils: number | null }
-}
-type Lead = { id: string; full_name: string; whatsapp: string; emirate: string; business_type: string; status: string; notes: string; utm_source: string; created_at: string }
-type Order = {
-  id: string; ref: string; items: { sku: string; name: string; qty: number; unit_price_fils: number }[]; total_fils: number
-  full_name: string; whatsapp: string; emirate: string; address: string; note: string; status: string; utm_source: string; created_at: string
-}
+const theme = createTheme({
+  palette: {
+    primary: { main: '#3a2214' }, secondary: { main: '#187a42', contrastText: '#fff' }, success: { main: '#187a42' },
+    background: { default: '#fbf7f1' }, text: { primary: '#3a2214', secondary: '#66513f' },
+  },
+  shape: { borderRadius: 12 },
+  breakpoints: { values: { xs: 0, sm: 600, md: 735, lg: 1069, xl: 1441 } },
+  typography: { fontFamily: "'Archivo', system-ui, sans-serif", fontWeightBold: 600, button: { textTransform: 'none', fontWeight: 600 } },
+})
 
+const PASSWORD = 'jeffer-demo' // printed on the login card: this is a demo, not security
 const TABS = ['Dashboard', 'Orders', 'Leads', 'Products'] as const
 type Tab = typeof TABS[number]
-const tabFromHash = (): Tab => TABS.find(t => location.hash === `#${t.toLowerCase()}`) ?? 'Dashboard'
 const card = 'rounded-[12px] border border-[#e4d9cb] bg-white'
-const wa = (n: string) => <a href={`https://wa.me/${n.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="text-accent">{n}</a>
-const date = (s: string) => s.slice(0, 16).replace('T', ' ')
+const date = (s: string) => new Date(s).toLocaleString('en-GB', { timeZone: 'Asia/Dubai', dateStyle: 'short', timeStyle: 'short' })
+const pct = (n: number) => `${(n * 100).toFixed(1)}%`
+const human = (s: string) => s.toLowerCase().replace(/_/g, ' ')
 
 export default function Admin() {
-  const [authed, setAuthed] = useState<boolean | null>(null)
-  const [tab, setTab] = useState<Tab>(tabFromHash)
-  useEffect(() => { api('/api/admin/leads').then(() => setAuthed(true), () => setAuthed(false)) }, [])
-  useEffect(() => { const f = () => setTab(tabFromHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
-  if (authed === null) return null
-  if (!authed) return <Login onDone={() => setAuthed(true)} />
-
-  const logout = () => api('/api/admin/logout', { method: 'POST' }).finally(() => setAuthed(false))
+  const [authed, setAuthed] = useState(() => { try { return sessionStorage.getItem('jdd_admin') === '1' } catch { return false } })
+  const [tab, setTab] = useState<Tab>('Dashboard')
+  document.title = 'Admin · Jeffer Dates Drink UAE'
+  const signIn = () => { try { sessionStorage.setItem('jdd_admin', '1') } catch { /* fine */ } setAuthed(true) }
+  const logout = () => { try { sessionStorage.removeItem('jdd_admin') } catch { /* fine */ } setAuthed(false) }
   return (
-    <div className="min-h-screen bg-surface text-ink md:grid md:grid-cols-[220px_1fr]">
-      <aside className="glass sticky top-0 z-10 flex items-center gap-1 overflow-x-auto border-b border-[#e4d9cb] px-3 py-2 md:h-screen md:flex-col md:items-stretch md:border-b-0 md:border-r md:px-4 md:py-6">
-        <div className="mr-3 whitespace-nowrap font-semibold md:mb-6 md:mr-0 md:px-3">JEFFER <span className="text-gold">ADMIN</span></div>
-        {TABS.map(t => (
-          <a key={t} href={`#${t.toLowerCase()}`} aria-current={tab === t ? 'page' : undefined}
-            className={`whitespace-nowrap rounded-[8px] px-3 py-2 text-[15px] no-underline ${tab === t ? 'bg-ink font-semibold text-surface' : 'text-ink-secondary hover:bg-surface-alt'}`}>{t}</a>
-        ))}
-        <div className="ml-auto flex gap-1 md:ml-0 md:mt-auto md:flex-col">
-          <a href="/" className="whitespace-nowrap px-3 py-2 text-[14px] text-ink-muted no-underline hover:text-ink">View store ↗</a>
-          <button onClick={logout} className="cursor-pointer whitespace-nowrap border-0 bg-transparent px-3 py-2 text-left text-[14px] text-ink-muted hover:text-ink">Log out</button>
-        </div>
-      </aside>
-      <main className="min-w-0 px-4 py-6 md:px-8 md:py-8">
-        <h1 className="m-0 mb-6 text-[28px] font-semibold">{tab}</h1>
-        {tab === 'Dashboard' && <Stats />}
-        {tab === 'Orders' && <Orders />}
-        {tab === 'Leads' && <Leads />}
-        {tab === 'Products' && <Products />}
-      </main>
-    </div>
+    <StyledEngineProvider enableCssLayer>
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        {!authed ? <Login onDone={signIn} /> : (
+          <div className="min-h-screen bg-surface text-ink md:grid md:grid-cols-[220px_1fr]" style={{ fontFamily: "'Archivo', system-ui, sans-serif" }}>
+            <aside className="glass sticky top-0 z-10 flex items-center gap-1 overflow-x-auto border-b border-[#e4d9cb] px-3 py-2 md:h-screen md:flex-col md:items-stretch md:border-b-0 md:border-r md:px-4 md:py-6">
+              <div className="mr-3 whitespace-nowrap font-semibold md:mb-6 md:mr-0 md:px-3">JEFFER <span className="text-gold">ADMIN</span></div>
+              <nav aria-label="Admin" className="contents">
+                {TABS.map(t => (
+                  <button key={t} onClick={() => setTab(t)} aria-current={tab === t ? 'page' : undefined}
+                    className={`cursor-pointer whitespace-nowrap rounded-[8px] border-0 px-3 py-2 text-left text-[15px] ${tab === t ? 'bg-ink font-semibold text-surface' : 'bg-transparent text-ink-secondary hover:bg-surface-alt'}`}>{t}</button>
+                ))}
+              </nav>
+              <div className="ml-auto flex gap-1 md:ml-0 md:mt-auto md:flex-col">
+                <a href="/" className="whitespace-nowrap px-3 py-2 text-[14px] text-ink-muted no-underline hover:text-ink">View store ↗</a>
+                <button onClick={() => confirm('Reset all demo data? Your test orders, leads and edits on this browser are removed and the 30 days of sample data come back.') && resetDemo()}
+                  className="cursor-pointer whitespace-nowrap border-0 bg-transparent px-3 py-2 text-left text-[14px] text-ink-muted hover:text-ink">Reset demo data</button>
+                <button onClick={logout} className="cursor-pointer whitespace-nowrap border-0 bg-transparent px-3 py-2 text-left text-[14px] text-ink-muted hover:text-ink">Log out</button>
+              </div>
+            </aside>
+            <main className="min-w-0 px-4 py-6 md:px-8 md:py-8">
+              <h1 className="m-0 text-[28px] font-semibold">{tab}</h1>
+              <p className="m-0 mb-6 mt-1 text-[14px] text-ink-muted">Demo data in this browser: 30 days of sample traffic plus everything you do in the shop.</p>
+              {tab === 'Dashboard' && <Stats />}
+              {tab === 'Orders' && <Orders />}
+              {tab === 'Leads' && <Leads />}
+              {tab === 'Products' && <Products />}
+            </main>
+          </div>
+        )}
+      </ThemeProvider>
+    </StyledEngineProvider>
   )
 }
 
 function Login({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    try { await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password }) }); onDone() }
-    catch (err) { setError((err as Error).message) }
-  }
+  const submit = (e: FormEvent) => { e.preventDefault(); if (password === PASSWORD) onDone(); else setError('Wrong password. The demo password is shown above.') }
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface-alt px-4">
+    <main className="flex min-h-screen items-center justify-center bg-surface-alt px-4" style={{ fontFamily: "'Archivo', system-ui, sans-serif" }}>
       <form onSubmit={submit} className={`${card} flex w-full max-w-sm flex-col gap-4 p-8`}>
         <div className="font-semibold">JEFFER <span className="text-gold">ADMIN</span></div>
         <h1 className="m-0 text-[24px] font-semibold text-ink">Sign in</h1>
+        <Alert severity="info">Demo password: <b>{PASSWORD}</b></Alert>
         <TextField type="password" label="Admin password" value={password} onChange={e => setPassword(e.target.value)} autoFocus autoComplete="current-password" />
         <Button type="submit" variant="contained" disableElevation sx={{ borderRadius: 'var(--radius-pill)', py: 1.25 }}>Sign in</Button>
         {error && <Alert severity="error">{error}</Alert>}
+        <a href="/" className="text-center text-[14px] text-ink-muted">Back to the store</a>
       </form>
-    </div>
+    </main>
   )
 }
 
-function Stats() {
-  const [days, setDays] = useState(7)
-  const [factor, setFactor] = useState('1')
-  const [d, setD] = useState<Dashboard | null>(null)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    api<Dashboard>(`/api/admin/dashboard?days=${days}&factor=${factor || 1}`).then(x => { setD(x); setError('') }).catch(e => setError(e.message))
-  }, [days, factor])
-  if (error) return <Alert severity="error">{error}</Alert>
-  if (!d) return <p className="text-ink-muted">Loading…</p>
+// ---------- Numbers: seed aggregates + live events + orders, for the last N days.
+type Src = { source: string; visits: number; carts: number; orders: number; revenue: number; leads: number }
+const dayKey = (t: number) => new Date(t).toISOString().slice(0, 10)
 
-  const pct = (n: number) => `${(n * 100).toFixed(1)}%`
+function dashboard(s: State, days: number, factor: number) {
+  const now = Date.now(), from = dayKey(now - (days - 1) * 864e5)
+  const keys = Array.from({ length: days }, (_, i) => dayKey(now - (days - 1 - i) * 864e5))
+  const funnel = { view: 0, product_view: 0, add_to_cart: 0, checkout_start: 0, order: 0 }
+  const src: Record<string, Src> = {}
+  const S = (k: string) => (src[k] ??= { source: k, visits: 0, carts: 0, orders: 0, revenue: 0, leads: 0 })
+  for (const r of s.seed) if (r.day >= from) {
+    funnel.view += r.view; funnel.product_view += r.product_view; funnel.add_to_cart += r.add_to_cart; funnel.checkout_start += r.checkout_start
+    S(r.source).visits += r.view; S(r.source).carts += r.add_to_cart
+  }
+  for (const e of s.events) if (e.t.slice(0, 10) >= from) {
+    if (e.type in funnel && e.type !== 'order') funnel[e.type as keyof typeof funnel]++
+    if (e.type === 'view') S(e.source).visits++
+    if (e.type === 'add_to_cart') S(e.source).carts++
+  }
+  const orders = s.orders.filter(o => o.created.slice(0, 10) >= from && o.status !== 'CANCELLED')
+  const series = keys.map(day => ({ day, revenue: 0, orders: 0 }))
+  for (const o of orders) {
+    funnel.order++
+    S(o.source).orders++; S(o.source).revenue += o.total
+    const d = series.find(x => x.day === o.created.slice(0, 10)); if (d) { d.orders++; d.revenue += o.total }
+  }
+  for (const l of s.leads) if (l.created.slice(0, 10) >= from) S(l.source).leads++
+  const revenue = orders.reduce((a, o) => a + o.total, 0)
+  const vouchers: Record<string, { n: number; off: number }> = {}
+  for (const o of orders) if (o.voucher) { const v = (vouchers[o.voucher] ??= { n: 0, off: 0 }); v.n++; v.off += o.discount + (o.voucher === 'FREESHIP' ? 1500 : 0) }
+  const bigShare = orders.length ? orders.filter(o => o.items.some(i => i.bottles >= 12)).length / orders.length : 0
+
+  // Projection: average of the last 4 full weeks (ending yesterday) × seasonal factor.
+  const weeks = [0, 1, 2, 3].map(w => {
+    const end = dayKey(now - (1 + w * 7) * 864e5), start = dayKey(now - (7 + w * 7) * 864e5)
+    const os = s.orders.filter(o => o.created.slice(0, 10) >= start && o.created.slice(0, 10) <= end && o.status !== 'CANCELLED')
+    const visits = s.seed.filter(r => r.day >= start && r.day <= end).reduce((a, r) => a + r.view, 0) + s.events.filter(e => e.type === 'view' && e.t.slice(0, 10) >= start && e.t.slice(0, 10) <= end).length
+    return { orders: os.length, revenue: os.reduce((a, o) => a + o.total, 0), visits, has: visits > 0 }
+  }).filter(w => w.has)
+  const avg = (k: 'orders' | 'revenue' | 'visits') => weeks.length >= 2 ? Math.round(weeks.reduce((a, w) => a + w[k], 0) / weeks.length * factor) : null
+
+  return {
+    funnel, revenue, orders: orders.length, aov: orders.length ? Math.round(revenue / orders.length) : 0, conv: funnel.view ? funnel.order / funnel.view : 0,
+    leads: s.leads.filter(l => l.created.slice(0, 10) >= from).length, series, bySource: Object.values(src).sort((a, b) => b.revenue - a.revenue),
+    vouchers, voucherRate: orders.length ? orders.filter(o => o.voucher).length / orders.length : 0, bigShare,
+    projection: { orders: avg('orders'), revenue: avg('revenue'), visits: avg('visits'), weeks: weeks.length },
+  }
+}
+
+function Stats() {
+  const s = useStore()
+  const [days, setDays] = useState(30)
+  const [factor, setFactor] = useState('1')
+  const d = useMemo(() => dashboard(s, days, Math.min(5, Math.max(0.1, +factor || 1))), [s, days, factor])
   const kpis: [string, string, string?][] = [
-    ['Revenue', aed(d.revenue_fils), 'cancelled orders excluded'],
-    ['Orders', String(d.orders), `${pct(d.order_rate)} of visits`],
-    ['Avg. order', aed(d.aov_fils)],
-    ['Visits', String(d.visits)],
-    ['WhatsApp clicks', String(d.wa_clicks), `${pct(d.click_rate)} of visits`],
-    ['Reseller leads', String(d.leads)],
+    ['Revenue', aed(d.revenue), 'cancelled orders excluded'],
+    ['Orders', String(d.orders), `${pct(d.conv)} of visits`],
+    ['Avg. order value', aed(d.aov)],
+    ['Visits', d.funnel.view.toLocaleString('en')],
+    ['Voucher use', pct(d.voucherRate), 'of orders'],
+    ['Family Box or bigger', pct(d.bigShare), 'target 40% or more'],
   ]
-  const proj = (n: number | null, money = false) => (n === null ? '—' : money ? aed(n) : String(n))
+  const steps: [string, number][] = [['Visits', d.funnel.view], ['Product views', d.funnel.product_view], ['Add to cart', d.funnel.add_to_cart], ['Checkout started', d.funnel.checkout_start], ['Orders', d.funnel.order]]
+  const proj = (n: number | null, money = false) => (n === null ? 'Not enough data' : money ? aed(n) : n.toLocaleString('en'))
 
   return (
     <div className="flex flex-col gap-6">
-      <ToggleButtonGroup exclusive size="small" value={days} onChange={(_, v) => v && setDays(v)}>
-        {[7, 30, 90].map(n => <ToggleButton key={n} value={n} sx={{ px: 2 }}>Last {n} days</ToggleButton>)}
+      <ToggleButtonGroup exclusive size="small" value={days} onChange={(_, v) => v && setDays(v)} aria-label="Date range">
+        {[7, 30].map(n => <ToggleButton key={n} value={n} sx={{ px: 2 }}>Last {n} days</ToggleButton>)}
       </ToggleButtonGroup>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
@@ -115,55 +164,76 @@ function Stats() {
         ))}
       </div>
 
+      <section className={`${card} p-5`} aria-labelledby="fn-t">
+        <h2 id="fn-t" className="m-0 text-[17px] font-semibold">Funnel</h2>
+        <p className="m-0 text-[13px] text-ink-muted">Each bar is a share of visits; the percentage is the step from the bar above.</p>
+        <ol className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
+          {steps.map(([label, n], i) => (
+            <li key={label} className="grid grid-cols-[130px_1fr_120px] items-center gap-3 text-[14px]">
+              <span>{label}</span>
+              <span className="h-7 rounded-[6px] bg-surface-alt"><span className="block h-full rounded-[6px] bg-[#f0913a]" style={{ width: `${Math.max(1, (n / Math.max(1, steps[0][1])) * 100)}%` }} /></span>
+              <span className="text-right tabular-nums">{n.toLocaleString('en')}{i > 0 && <span className="text-ink-muted"> · {pct(n / Math.max(1, steps[i - 1][1]))}</span>}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       <section className={`${card} p-5`}>
         <h2 className="m-0 text-[17px] font-semibold">Revenue per day</h2>
         <Bars series={d.series} />
       </section>
 
-      <section className={`${card} p-5`}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="m-0 text-[17px] font-semibold">Next week projection</h2>
-            <p className="m-0 text-[13px] text-ink-muted">Average of the last 4 full weeks × seasonal factor (e.g. 1.8 for Ramadan). Needs 2 full weeks of data.</p>
-          </div>
-          <TextField size="small" type="number" label="Seasonal factor" value={factor}
-            onChange={e => setFactor(e.target.value)} slotProps={{ htmlInput: { min: 0.1, max: 5, step: 0.1 } }} sx={{ width: 150 }} />
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
-          {([['Revenue', proj(d.projection.revenue_fils, true)], ['Orders', proj(d.projection.orders)], ['WhatsApp clicks', proj(d.projection.wa_clicks)], ['Leads', proj(d.projection.leads)]] as const).map(([l, v]) => (
-            <div key={l}><div className="text-[13px] text-ink-muted">{l}</div><div className="text-[22px] font-semibold tabular-nums">{v}</div></div>
-          ))}
-        </div>
-      </section>
-
       <section>
-        <h2 className="m-0 mb-3 text-[17px] font-semibold">By traffic source (UTM)</h2>
-        <TableCard head={['Source', 'Visits', 'WA clicks', 'Leads', 'Orders', 'Revenue']} empty={d.by_source.length === 0}>
-          {d.by_source.map(s => (
-            <TableRow key={s.source}>
-              <TableCell>{s.source}</TableCell>
-              {[s.visits, s.wa_clicks, s.leads, s.orders].map((n, i) => <TableCell key={i} align="right">{n}</TableCell>)}
-              <TableCell align="right">{aed(s.revenue_fils)}</TableCell>
+        <h2 className="m-0 mb-3 text-[17px] font-semibold">By traffic source (UTM, last touch)</h2>
+        <TableCard head={['Source', 'Visits', 'Add to cart', 'Orders', 'Conv.', 'Revenue', 'Leads']} empty={d.bySource.length === 0}>
+          {d.bySource.map(x => (
+            <TableRow key={x.source}>
+              <TableCell>{x.source}</TableCell>
+              {[x.visits, x.carts, x.orders].map((n, i) => <TableCell key={i} align="right">{n.toLocaleString('en')}</TableCell>)}
+              <TableCell align="right">{x.visits ? pct(x.orders / x.visits) : '0%'}</TableCell>
+              <TableCell align="right">{aed(x.revenue)}</TableCell>
+              <TableCell align="right">{x.leads}</TableCell>
             </TableRow>
           ))}
         </TableCard>
       </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className={`${card} p-5`}>
+          <h2 className="m-0 text-[17px] font-semibold">Vouchers</h2>
+          <ul className="m-0 mt-3 list-none p-0 text-[14px]">
+            {Object.entries(d.vouchers).map(([k, v]) => <li key={k} className="flex justify-between border-b border-[#e4d9cb] py-2"><b>{k}</b><span>{v.n} orders · {aed(v.off)} given</span></li>)}
+            {!Object.keys(d.vouchers).length && <li className="text-ink-muted">No voucher orders in this range.</li>}
+          </ul>
+        </section>
+        <section className={`${card} p-5`}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="m-0 text-[17px] font-semibold">Next week projection</h2>
+              <p className="m-0 max-w-[36ch] text-[13px] text-ink-muted">Average of the last {d.projection.weeks} full weeks × seasonal factor (for example 1.8 for Ramadan).</p>
+            </div>
+            <TextField size="small" type="number" label="Seasonal factor" value={factor} onChange={e => setFactor(e.target.value)} slotProps={{ htmlInput: { min: 0.1, max: 5, step: 0.1 } }} sx={{ width: 150 }} />
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-4">
+            {([['Revenue', proj(d.projection.revenue, true)], ['Orders', proj(d.projection.orders)], ['Visits', proj(d.projection.visits)]] as const).map(([l, v]) => (
+              <div key={l}><div className="text-[13px] text-ink-muted">{l}</div><div className="text-[20px] font-semibold tabular-nums">{v}</div></div>
+            ))}
+          </div>
+        </section>
+      </div>
     </div>
   )
 }
 
-// Plain SVG bars: one series, no chart library needed.
-function Bars({ series }: { series: Day[] }) {
-  const max = Math.max(1, ...series.map(s => s.revenue_fils))
+function Bars({ series }: { series: { day: string; revenue: number; orders: number }[] }) {
+  const max = Math.max(1, ...series.map(s => s.revenue))
   const w = 100 / series.length
   return (
     <div className="mt-4">
       <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="h-[160px] w-full" role="img" aria-label="Revenue per day">
         {series.map((s, i) => {
-          const h = (s.revenue_fils / max) * 38
-          return <rect key={s.day} x={i * w + w * 0.15} y={40 - h} width={w * 0.7} height={Math.max(h, 0.3)} fill={s.revenue_fils ? 'var(--color-accent)' : '#e4d9cb'} rx={0.4}>
-            <title>{`${s.day}: ${aed(s.revenue_fils)}, ${s.orders} orders, ${s.visits} visits`}</title>
-          </rect>
+          const h = (s.revenue / max) * 38
+          return <rect key={s.day} x={i * w + w * 0.15} y={40 - h} width={w * 0.7} height={Math.max(h, 0.3)} fill={s.revenue ? '#f0913a' : '#e4d9cb'} rx={0.4}><title>{`${s.day}: ${aed(s.revenue)}, ${s.orders} orders`}</title></rect>
         })}
       </svg>
       <div className="t-caption mt-1 flex justify-between text-ink-muted"><span>{series[0]?.day}</span><span>max {aed(max === 1 ? 0 : max)}</span><span>{series[series.length - 1]?.day}</span></div>
@@ -175,92 +245,66 @@ function TableCard({ head, empty, children }: { head: string[]; empty: boolean; 
   return (
     <div className={`${card} overflow-x-auto`}>
       <Table size="small">
-        <TableHead><TableRow>{head.map((h, i) => <TableCell key={h} align={i && /Visits|clicks|Leads|Orders|Revenue|Total|Price/.test(h) ? 'right' : 'left'} sx={{ fontWeight: 600, color: 'var(--color-ink-muted)' }}>{h}</TableCell>)}</TableRow></TableHead>
+        <TableHead><TableRow>{head.map((h, i) => <TableCell key={h} align={i && /Visits|cart|Orders|Conv|Revenue|Leads|Total/.test(h) ? 'right' : 'left'} sx={{ fontWeight: 600, color: 'var(--color-ink-muted)' }}>{h}</TableCell>)}</TableRow></TableHead>
         <TableBody>{empty ? <TableRow><TableCell colSpan={head.length} sx={{ color: 'var(--color-ink-muted)' }}>Nothing here yet.</TableCell></TableRow> : children}</TableBody>
       </Table>
     </div>
   )
 }
 
-function useList<T>(path: string) {
-  const [rows, setRows] = useState<T[] | null>(null)
-  const [error, setError] = useState('')
-  const load = useCallback(() => { api<T[]>(path).then(setRows).catch(e => setError(e.message)) }, [path])
-  useEffect(load, [load])
-  return { rows, setRows, error, load }
-}
-
-const ORDER_STATUSES = ['NEW', 'CONFIRMED', 'DELIVERED', 'CANCELLED']
-
 function Orders() {
-  const { rows, setRows, error, load } = useList<Order>('/api/admin/orders')
+  const { orders } = useStore()
   const [filter, setFilter] = useState('ALL')
-  if (error) return <Alert severity="error">{error}</Alert>
-  if (!rows) return <p className="text-ink-muted">Loading…</p>
-
-  const setStatus = (o: Order, status: string) => {
-    setRows(rs => rs!.map(x => (x.id === o.id ? { ...x, status } : x)))
-    api(`/api/admin/orders/${encodeURIComponent(o.id)}`, { method: 'PATCH', body: JSON.stringify({ status }) }).catch(load)
-  }
-  const shown = filter === 'ALL' ? rows : rows.filter(o => o.status === filter)
-  const count = (s: string) => rows.filter(o => o.status === s).length
-
+  const [n, setN] = useState(50)
+  const setStatus = (o: Order, status: Order['status']) => update(s => ({ orders: s.orders.map(x => (x.id === o.id ? { ...x, status } : x)) }))
+  const shown = (filter === 'ALL' ? orders : orders.filter(o => o.status === filter))
   return (
     <div className="flex flex-col gap-4">
-      <ToggleButtonGroup exclusive size="small" value={filter} onChange={(_, v) => v && setFilter(v)}>
-        <ToggleButton value="ALL" sx={{ px: 2 }}>All {rows.length}</ToggleButton>
-        {ORDER_STATUSES.map(s => <ToggleButton key={s} value={s} sx={{ px: 2 }}>{s.toLowerCase()} {count(s)}</ToggleButton>)}
+      <ToggleButtonGroup exclusive size="small" value={filter} onChange={(_, v) => v && setFilter(v)} sx={{ flexWrap: 'wrap' }} aria-label="Status filter">
+        <ToggleButton value="ALL" sx={{ px: 2 }}>All {orders.length}</ToggleButton>
+        {STATUSES.map(s => <ToggleButton key={s} value={s} sx={{ px: 2 }}>{human(s)} {orders.filter(o => o.status === s).length}</ToggleButton>)}
       </ToggleButtonGroup>
-      <TableCard head={['Date', 'Ref', 'Customer', 'Items', 'Total', 'Delivery', 'Status']} empty={shown.length === 0}>
-        {shown.map(o => (
-          <TableRow key={o.id} sx={{ opacity: o.status === 'CANCELLED' ? 0.55 : 1 }}>
-            <TableCell className="whitespace-nowrap">{date(o.created_at)}</TableCell>
-            <TableCell className="whitespace-nowrap font-semibold">{o.ref}</TableCell>
-            <TableCell>{o.full_name}<br />{wa(o.whatsapp)}<div className="t-caption text-ink-muted">via {o.utm_source || 'direct'}</div></TableCell>
-            <TableCell>{o.items.map(i => <div key={i.sku} className="whitespace-nowrap">{i.qty} × {i.name}</div>)}</TableCell>
-            <TableCell align="right" className="whitespace-nowrap font-semibold">{aed(o.total_fils)}</TableCell>
-            <TableCell sx={{ minWidth: 180 }}>{o.emirate}<div className="text-[13px] text-ink-muted">{o.address}</div>{o.note && <div className="text-[13px] italic text-ink-muted">“{o.note}”</div>}</TableCell>
+      <TableCard head={['Date', 'Order', 'Customer', 'Items', 'Total', 'Delivery', 'Status']} empty={shown.length === 0}>
+        {shown.slice(0, n).map(o => (
+          <TableRow key={o.id} sx={{ opacity: o.status === 'CANCELLED' ? 0.55 : 1, bgcolor: o.id.startsWith('JD-S') ? undefined : '#fff7ea' }}>
+            <TableCell className="whitespace-nowrap">{date(o.created)}</TableCell>
+            <TableCell className="whitespace-nowrap font-semibold">{o.id}{!o.id.startsWith('JD-S') && <div className="t-caption text-[#b4521f]">from this browser</div>}</TableCell>
+            <TableCell>{o.name}<div className="t-caption text-ink-muted">{o.phone} · via {o.source}{o.campaign && ` / ${o.campaign}`}</div></TableCell>
+            <TableCell>{o.items.map(i => <div key={i.sku} className="whitespace-nowrap">{i.qty} × {i.name} ({i.bottles})</div>)}</TableCell>
+            <TableCell align="right" className="whitespace-nowrap font-semibold">{aed(o.total)}{o.voucher && <div className="t-caption text-ink-muted">{o.voucher}</div>}</TableCell>
+            <TableCell sx={{ minWidth: 170 }}>{o.emirate}<div className="text-[13px] text-ink-muted">{o.slot}</div></TableCell>
             <TableCell>
-              <TextField select size="small" value={o.status} onChange={e => setStatus(o, e.target.value)} aria-label={`Status of ${o.ref}`}>
-                {ORDER_STATUSES.map(s => <MenuItem key={s} value={s}>{s}</MenuItem>)}
+              <TextField select size="small" value={o.status} onChange={e => setStatus(o, e.target.value as Order['status'])} slotProps={{ select: { SelectDisplayProps: { 'aria-label': `Status of ${o.id}` } as object } }}>
+                {STATUSES.map(s => <MenuItem key={s} value={s}>{human(s)}</MenuItem>)}
               </TextField>
             </TableCell>
           </TableRow>
         ))}
       </TableCard>
+      {shown.length > n && <Button onClick={() => setN(n + 50)} sx={{ alignSelf: 'start' }}>Show 50 more</Button>}
     </div>
   )
 }
 
 function Leads() {
-  const { rows, setRows, error, load } = useList<Lead>('/api/admin/leads')
-  if (error) return <Alert severity="error">{error}</Alert>
-  if (!rows) return <p className="text-ink-muted">Loading…</p>
-
-  const save = (l: Lead, patch: Partial<Lead>) => {
-    const next = { ...l, ...patch }
-    setRows(ls => ls!.map(x => (x.id === l.id ? next : x)))
-    api(`/api/admin/leads/${encodeURIComponent(l.id)}`, { method: 'PATCH', body: JSON.stringify({ status: next.status, notes: next.notes }) }).catch(load)
-  }
+  const { leads } = useStore()
+  const save = (l: Lead, patch: Partial<Lead>) => update(s => ({ leads: s.leads.map(x => (x.id === l.id ? { ...x, ...patch } : x)) }))
   return (
-    <TableCard head={['Date', 'Name', 'WhatsApp', 'Emirate', 'Business', 'Source', 'Status', 'Notes']} empty={rows.length === 0}>
-      {rows.map(l => (
+    <TableCard head={['Date', 'Name', 'WhatsApp', 'Emirate', 'Business', 'Source', 'Status', 'Notes']} empty={leads.length === 0}>
+      {leads.map(l => (
         <TableRow key={l.id}>
-          <TableCell className="whitespace-nowrap">{date(l.created_at)}</TableCell>
-          <TableCell>{l.full_name}</TableCell>
-          <TableCell>{wa(l.whatsapp)}</TableCell>
+          <TableCell className="whitespace-nowrap">{date(l.created)}</TableCell>
+          <TableCell>{l.name}</TableCell>
+          <TableCell className="whitespace-nowrap">{l.phone}</TableCell>
           <TableCell>{l.emirate}</TableCell>
-          <TableCell>{l.business_type}</TableCell>
-          <TableCell>{l.utm_source || 'direct'}</TableCell>
+          <TableCell>{l.business}</TableCell>
+          <TableCell>{l.source}</TableCell>
           <TableCell>
-            <TextField select size="small" value={l.status} onChange={e => save(l, { status: e.target.value })} aria-label={`Status of ${l.full_name}`}>
-              {['NEW', 'CONTACTED', 'WON', 'LOST'].map(s => <MenuItem key={s} value={s}>{s}</MenuItem>)}
+            <TextField select size="small" value={l.status} onChange={e => save(l, { status: e.target.value })} slotProps={{ select: { SelectDisplayProps: { 'aria-label': `Status of ${l.name}` } as object } }}>
+              {['NEW', 'CONTACTED', 'WON', 'LOST'].map(s => <MenuItem key={s} value={s}>{human(s)}</MenuItem>)}
             </TextField>
           </TableCell>
-          <TableCell>
-            <TextField size="small" defaultValue={l.notes} placeholder="Add note" aria-label={`Notes for ${l.full_name}`}
-              onBlur={e => e.target.value !== l.notes && save(l, { notes: e.target.value })} />
-          </TableCell>
+          <TableCell><TextField size="small" defaultValue={l.notes} placeholder="Add note" slotProps={{ htmlInput: { 'aria-label': `Notes for ${l.name}` } }} onBlur={e => e.target.value !== l.notes && save(l, { notes: e.target.value })} /></TableCell>
         </TableRow>
       ))}
     </TableCard>
@@ -268,62 +312,25 @@ function Leads() {
 }
 
 function Products() {
-  const { rows, error, load } = useList<Product>('/api/admin/products')
-  if (error) return <Alert severity="error">{error}</Alert>
-  if (!rows) return <p className="text-ink-muted">Loading…</p>
+  const products = useProducts(true)
+  const { edits } = useStore()
+  const edit = (slug: string, patch: Partial<State['edits'][string]>) => update(s => ({ edits: { ...s.edits, [slug]: { ...s.edits[slug], ...patch } } }))
   return (
     <div className="flex flex-col gap-3">
-      <p className="m-0 text-ink-secondary">Prices are in AED. Changes show on the store within a minute.</p>
-      {rows.map(p => <ProductRow key={p.sku} p={p} onSaved={load} />)}
+      <p className="m-0 text-ink-secondary">Changes show on the store right away (open it in another tab to see). Prices in AED.</p>
+      {products.map(p => (
+        <div key={p.slug} className={`${card} grid gap-3 p-5 md:grid-cols-6`} style={{ opacity: p.active ? 1 : 0.7 }}>
+          <div className="flex items-center justify-between md:col-span-6">
+            <div><span className="font-semibold">{p.name}</span> <span className="text-ink-muted">· {p.category}</span></div>
+            <label className="flex items-center text-[14px] text-ink-secondary">On sale<Switch checked={p.active} onChange={e => edit(p.slug, { active: e.target.checked })} color="secondary" /></label>
+          </div>
+          <TextField size="small" label="Badge" defaultValue={p.badge ?? ''} onBlur={e => edit(p.slug, { badge: e.target.value || null })} sx={{ gridColumn: { md: 'span 2' } }} />
+          {p.variants.map(v => (
+            <TextField key={v.sku} size="small" type="number" label={`${v.bottles} bottles (AED)`} defaultValue={v.price / 100} slotProps={{ htmlInput: { step: 0.5, min: 1 } }}
+              onBlur={e => { const f = Math.round(parseFloat(e.target.value) * 100); if (f > 0 && f !== v.price) edit(p.slug, { prices: { ...edits[p.slug]?.prices, [v.sku]: f } }) }} />
+          ))}
+        </div>
+      ))}
     </div>
-  )
-}
-
-function ProductRow({ p, onSaved }: { p: Product; onSaved: () => void }) {
-  const init = {
-    name: p.name, bottle_count: String(p.bottle_count), price: String(p.price_fils / 100),
-    compare_at: p.compare_at_fils ? String(p.compare_at_fils / 100) : '', badge: p.badge ?? '',
-    perks: p.perks.join('\n'), active: p.active, sort_order: String(p.sort_order),
-  }
-  const [f, setF] = useState(init)
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  const dirty = JSON.stringify(f) !== JSON.stringify(init)
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => { setF({ ...f, [k]: e.target.value }); setMsg(null) }
-  const fils = (s: string) => Math.round(parseFloat(s) * 100)
-
-  async function save(e: FormEvent) {
-    e.preventDefault()
-    try {
-      await api(`/api/admin/products/${encodeURIComponent(p.sku)}`, {
-        method: 'PUT', body: JSON.stringify({
-          sku: p.sku, name: f.name, bottle_count: +f.bottle_count, price_fils: fils(f.price),
-          compare_at_fils: f.compare_at ? fils(f.compare_at) : null, badge: f.badge || null,
-          perks: f.perks.split('\n').map(s => s.trim()).filter(Boolean), active: f.active, sort_order: +f.sort_order,
-        }),
-      })
-      setMsg({ ok: true, text: 'Saved.' })
-      onSaved()
-    } catch (err) { setMsg({ ok: false, text: (err as Error).message }) }
-  }
-
-  return (
-    <form onSubmit={save} className={`${card} grid gap-3 p-5 md:grid-cols-6`} style={{ opacity: f.active ? 1 : 0.7 }}>
-      <div className="flex items-center justify-between md:col-span-6">
-        <div><span className="font-semibold">{p.sku}</span> <span className="text-ink-muted">· {aed(fils(f.price) || 0)}</span></div>
-        <label className="flex items-center text-[14px] text-ink-secondary">On sale<Switch checked={f.active} onChange={e => { setF({ ...f, active: e.target.checked }); setMsg(null) }} color="secondary" /></label>
-      </div>
-      <TextField size="small" label="Name" value={f.name} onChange={set('name')} required sx={{ gridColumn: { md: 'span 2' } }} />
-      <TextField size="small" label="Bottles" type="number" value={f.bottle_count} onChange={set('bottle_count')} required />
-      <TextField size="small" label="Price (AED)" type="number" value={f.price} onChange={set('price')} required slotProps={{ htmlInput: { step: 0.01, min: 0.01 } }} />
-      <TextField size="small" label="Was (AED)" type="number" value={f.compare_at} onChange={set('compare_at')} slotProps={{ htmlInput: { step: 0.01 } }} helperText="Optional" />
-      <TextField size="small" label="Order" type="number" value={f.sort_order} onChange={set('sort_order')} />
-      <TextField size="small" label="Badge" value={f.badge} onChange={set('badge')} helperText="e.g. Best value" sx={{ gridColumn: { md: 'span 2' } }} />
-      <TextField size="small" label="Perks, one per line" multiline minRows={2} value={f.perks} onChange={set('perks')} sx={{ gridColumn: { md: 'span 4' } }} />
-      <div className="flex items-center gap-3 md:col-span-6">
-        <Button type="submit" variant="contained" disableElevation disabled={!dirty} sx={{ borderRadius: 'var(--radius-pill)', px: 3 }}>Save</Button>
-        {dirty && <Button color="inherit" onClick={() => { setF(init); setMsg(null) }}>Discard</Button>}
-        {msg && <span role="status" className={msg.ok ? 'text-accent' : 'text-[#b3261e]'}>{msg.text}</span>}
-      </div>
-    </form>
   )
 }

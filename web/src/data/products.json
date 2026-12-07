@@ -1,0 +1,54 @@
+[
+  {
+    "slug": "original", "name": "Jeffer Original", "category": "iftar", "badge": "Best seller",
+    "uses": ["Iftar at home", "Office"],
+    "blurb": "The everyday bottle. Medjool and Deglet Nour dates, blended smooth, nothing to mix.",
+    "details": ["350 ml bottle, serve chilled", "Keep in the fridge after opening", "Shelf life 9 months unopened"],
+    "variants": [
+      { "sku": "JDD-4", "bottles": 4, "price": 2900, "was": null },
+      { "sku": "JDD-12", "bottles": 12, "price": 7900, "was": 9600 },
+      { "sku": "JDD-24", "bottles": 24, "price": 14900, "was": 17400 }
+    ]
+  },
+  {
+    "slug": "taster-pair", "name": "Taster Pair", "category": "iftar", "badge": null,
+    "uses": ["Iftar at home"],
+    "blurb": "Two bottles to try before you stock the fridge for Ramadan.",
+    "details": ["2 × 350 ml", "Ships with any order, or on its own in Dubai"],
+    "variants": [{ "sku": "JDD-2", "bottles": 2, "price": 1500, "was": null }]
+  },
+  {
+    "slug": "iftar-family-box", "name": "Iftar Family Box", "category": "gifting", "badge": "Best for Ramadan",
+    "uses": ["Iftar at home", "Gifting"],
+    "blurb": "Twelve bottles in a gift sleeve, enough for a family iftar every night for a week.",
+    "details": ["12 × 350 ml in a gift sleeve", "Free delivery in Dubai", "Add a card message at checkout"],
+    "variants": [{ "sku": "JDD-FB12", "bottles": 12, "price": 8900, "was": 9900 }]
+  },
+  {
+    "slug": "eid-gift-crate", "name": "Eid Gift Crate", "category": "gifting", "badge": "Limited",
+    "uses": ["Gifting", "Events"],
+    "blurb": "Six bottles in a wooden crate for Eid visits. Sample product for the demo.",
+    "details": ["6 × 350 ml in a reusable crate", "Gift note included", "Limited run for Eid al Fitr"],
+    "variants": [{ "sku": "JDD-EC6", "bottles": 6, "price": 6900, "was": null }]
+  },
+  {
+    "slug": "office-iftar-pack", "name": "Office Iftar Pack", "category": "office", "badge": null,
+    "uses": ["Office", "Events"],
+    "blurb": "Cartons sized for a team iftar. Invoice for your company on request.",
+    "details": ["Delivered to the office before Maghrib", "Company invoice on request", "Free UAE delivery"],
+    "variants": [
+      { "sku": "JDD-OP24", "bottles": 24, "price": 14500, "was": null },
+      { "sku": "JDD-OP48", "bottles": 48, "price": 27900, "was": 29000 }
+    ]
+  },
+  {
+    "slug": "reseller-carton", "name": "Reseller Carton", "category": "wholesale", "badge": "Trade price",
+    "uses": ["Resale"],
+    "blurb": "Trade cartons for groceries and cafés. Prices exclude VAT; final terms are agreed with our Dubai team.",
+    "details": ["Minimum one carton", "Shelf display card included", "Marketing kit for Ramadan"],
+    "variants": [
+      { "sku": "JDD-RC48", "bottles": 48, "price": 23900, "was": null },
+      { "sku": "JDD-RC96", "bottles": 96, "price": 45900, "was": null }
+    ]
+  }
+]

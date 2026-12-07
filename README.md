@@ -1,42 +1,34 @@
-﻿# Jeffer Dates Drink – UAE Sales Page (Concept Demo)
+﻿# Jeffer Dates Drink UAE: storefront prototype (concept demo)
 
-Concept work by Arsenius Purbandono for an interview. Not affiliated with or endorsed by Imperia Asia. Prices are samples.
+Concept work by Arsenius Purbandono for an interview. Not affiliated with or endorsed by Imperia Asia. Prices, reviews and orders are samples.
 
-- **Live:** https://d1m216n1vy3ba3.cloudfront.net
-- **v1:** React (MUI + Tailwind) sales page and admin, Go API on AWS Lambda, DynamoDB. Docs in [docs/](docs/)
+- **v4 (this):** frontend-only storefront on Vercel. Vite + React + TypeScript + Tailwind, GSAP for the hero. MUI only in the lazy-loaded admin.
+- **Product doc:** [docs/prd.md](docs/prd.md) · **Design:** [DESIGN.md](DESIGN.md)
+- **v1–v3 (AWS: CloudFront + S3 + Go Lambda + DynamoDB):** kept in [legacy/](legacy/) for reference.
 
-## Architecture (v1)
+## What it does
 
-```
-Browser ─HTTPS─► CloudFront ─┬─ /*      ─► S3 (private, OAC): React build
-                             └─ /api/*  ─► Lambda Function URL (Go, arm64) ─► DynamoDB table "jeffer"
-```
+Home with the Maghrib scroll hero, shop with filters and sort, product pages with pack sizes and sample reviews, cart with vouchers (`IFTAR10`, `FREESHIP`, `RAMADAN25`), a 3-step checkout, order tracking, wishlist, account, a reseller page with trade prices, and a designed 404.
 
-All inside the AWS Always Free tier at demo traffic (DynamoDB in provisioned mode, 5 RCU / 5 WCU).
+There is no backend. Everything is stored in the visitor's browser (`localStorage`, memory if blocked) and seeded with 30 days of sample traffic, so the admin (`/admin`, demo password `jeffer-demo`) shows a funnel, UTM attribution, voucher use and a projection from the first visit.
 
-## Run locally
-
-Needs Node 20+, Go 1.22+ and DynamoDB Local (Java) on port 8000 with a table `jeffer` (keys `pk`, `sk`, both strings).
+## Run
 
 ```bash
-cd web && npm install && npm run build   # builds into api/dist
-cd ../api && DYNAMO_ENDPOINT=http://localhost:8000 AWS_REGION=us-east-1 AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local ADMIN_PASSWORD=change-me go run .
+cd web
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # dist/: one HTML file per page, 404.html and sitemap.xml
 ```
 
-Open http://localhost:8080 and http://localhost:8080/admin.
+## Deploy (Vercel)
 
-## Build for Lambda
+Project root: `web`. `vercel.json` sets the build command and `dist` output; `cleanUrls` serves `/shop` from `shop.html`, and unknown URLs get `404.html` with a real 404 status. No rewrites needed.
 
 ```bash
-cd api
-GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -ldflags="-s -w" -o ../deploy/bootstrap .
-go run github.com/aws/aws-lambda-go/cmd/build-lambda-zip@v1.49.0 -o ../deploy/function.zip ../deploy/bootstrap
+cd web
+npx vercel          # preview
+npx vercel --prod   # production
 ```
 
-Lambda: runtime `provided.al2023`, arm64, env `TABLE_NAME`, `ADMIN_PASSWORD`. Upload `api/dist/*` to the S3 bucket.
-
-## Test
-
-```bash
-cd api && go test .
-```
+If the production domain is not `jeffer-uae.vercel.app`, change `SITE` in `web/scripts/pages.mjs`, the URLs in `web/index.html` and `web/public/robots.txt`.
