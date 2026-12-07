@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeffer Dates Drink – UAE (Concept Demo)</title>
+<meta name="description" content="Concept sales page for Jeffer Dates Drink in the UAE. Demo by Arsenius Purbandono.">
+<meta name="robots" content="noindex">
+<style>
+  :root{
+    --bg:#fbf7f1; --ink:#2b1d14; --muted:#6f5d50; --date:#5b3420; --gold:#c9933a;
+    --card:#fff; --line:#eadfd2; --green:#1f8f4e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+  a{color:inherit}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+  .demo{background:var(--ink);color:#f3e9dd;font-size:13px;text-align:center;padding:8px 16px}
+  header{display:flex;justify-content:space-between;align-items:center;padding:18px 0}
+  .logo{font-weight:800;letter-spacing:.5px;color:var(--date)}
+  .logo span{color:var(--gold)}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:14px 22px;font-weight:700;font-size:16px;cursor:pointer;text-decoration:none}
+  .btn-wa{background:var(--green);color:#fff}
+  .btn-ghost{background:transparent;border:2px solid var(--date);color:var(--date)}
+  .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:32px;align-items:center;padding:24px 0 56px}
+  .tag{display:inline-block;background:#f1e4d3;color:var(--date);font-weight:700;font-size:13px;padding:6px 12px;border-radius:999px}
+  h1{font-size:clamp(32px,5vw,52px);line-height:1.1;margin:14px 0;color:var(--date)}
+  .lead{font-size:18px;color:var(--muted);max-width:520px}
+  .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+  .bottle{display:flex;justify-content:center}
+  section{padding:48px 0}
+  h2{font-size:30px;color:var(--date);margin:0 0 8px}
+  .sub{color:var(--muted);margin:0 0 28px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+  .card h3{margin:8px 0 6px;color:var(--date)}
+  .card p{margin:0;color:var(--muted)}
+  .icon{font-size:28px}
+  .price{border:2px solid var(--line)}
+  .price.best{border-color:var(--gold);position:relative}
+  .badge{position:absolute;top:-12px;right:16px;background:var(--gold);color:#fff;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px}
+  .amount{font-size:34px;font-weight:800;color:var(--ink)}
+  .amount small{font-size:15px;color:var(--muted);font-weight:600}
+  .price ul{padding-left:18px;color:var(--muted);margin:12px 0 18px}
+  .price .btn{width:100%;justify-content:center}
+  .band{background:var(--date);color:#f6ecdf;border-radius:20px;padding:36px}
+  .band h2{color:#fff}
+  .band .sub{color:#e6d5c2}
+  form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  label{font-size:14px;font-weight:600}
+  input,select{width:100%;margin-top:6px;padding:12px;border-radius:10px;border:1px solid #8a6650;background:#fff;color:var(--ink);font-size:15px}
+  .full{grid-column:1/-1}
+  .btn-gold{background:var(--gold);color:#fff}
+  .note{font-size:14px;margin-top:10px;min-height:20px}
+  details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:10px}
+  summary{font-weight:700;cursor:pointer;color:var(--date)}
+  details p{color:var(--muted);margin:10px 0 0}
+  footer{padding:32px 0 96px;color:var(--muted);font-size:13px;text-align:center}
+  .float{position:fixed;right:16px;bottom:16px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+  @media (max-width:760px){
+    .hero{grid-template-columns:1fr;text-align:center}
+    .lead{margin:0 auto}
+    .cta{justify-content:center}
+    .grid3{grid-template-columns:1fr}
+    form{grid-template-columns:1fr}
+    .band{padding:24px}
+  }
+</style>
+</head>
+<body>
+
+<div class="demo">Concept demo by Arsenius Purbandono for an interview. Not an official Imperia Asia page. Prices are samples.</div>
+
+<div class="wrap">
+  <header>
+    <div class="logo">JEFFER <span>DRINK</span></div>
+    <a class="btn btn-ghost" href="#order">Order now</a>
+  </header>
+
+  <div class="hero">
+    <div>
+      <span class="tag">Now in the UAE</span>
+      <h1>The taste of dates, ready to drink.</h1>
+      <p class="lead">Jeffer Dates Drink is a smooth, sweet date drink from Malaysia. Chill it, open it, enjoy it: at iftar, at work, or on the go.</p>
+      <div class="cta">
+        <a class="btn btn-wa" href="#order" data-wa="Hi, I want to order Jeffer Dates Drink.">Order on WhatsApp</a>
+        <a class="btn btn-ghost" href="#reseller">Become a reseller</a>
+      </div>
+    </div>
+    <div class="bottle" aria-hidden="true">
+      <svg width="220" height="340" viewBox="0 0 220 340">
+        <defs>
+          <linearGradient id="g" x1="0" x2="1">
+            <stop offset="0" stop-color="#4a2a19"/><stop offset=".5" stop-color="#7a4a2c"/><stop offset="1" stop-color="#4a2a19"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="110" cy="325" rx="80" ry="10" fill="#e4d6c5"/>
+        <rect x="88" y="10" width="44" height="30" rx="6" fill="#c9933a"/>
+        <path d="M84 40h52v30c0 14 34 26 34 60v170c0 14-10 22-24 22H74c-14 0-24-8-24-22V130c0-34 34-46 34-60z" fill="url(#g)"/>
+        <rect x="58" y="150" width="104" height="110" rx="10" fill="#fbf7f1"/>
+        <text x="110" y="190" text-anchor="middle" font-family="system-ui" font-weight="800" font-size="22" fill="#5b3420">JEFFER</text>
+        <text x="110" y="216" text-anchor="middle" font-family="system-ui" font-weight="700" font-size="15" fill="#c9933a">DATES DRINK</text>
+        <text x="110" y="244" text-anchor="middle" font-family="system-ui" font-size="12" fill="#6f5d50">350 ml</text>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <h2>Why people love it</h2>
+    <p class="sub">Simple, familiar, and easy to share.</p>
+    <div class="grid3">
+      <div class="card"><div class="icon">🌴</div><h3>Made with dates</h3><p>The flavour families in the Gulf already know and love.</p></div>
+      <div class="card"><div class="icon">🧊</div><h3>Ready to drink</h3><p>350 ml bottle. No mixing, no preparation. Just chill and serve.</p></div>
+      <div class="card"><div class="icon">🌙</div><h3>Perfect for iftar</h3><p>Break your fast with a sweet date drink, or share a box with family.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="order">
+  <div class="wrap">
+    <h2>Choose your pack</h2>
+    <p class="sub">Delivery across Dubai and the UAE. Order in one tap on WhatsApp.</p>
+    <div class="grid3">
+      <div class="card price">
+        <h3>Try it</h3>
+        <div class="amount">AED 29 <small>/ 4 bottles</small></div>
+        <ul><li>4 × 350 ml</li><li>Delivery in Dubai</li></ul>
+        <a class="btn btn-wa" href="#" data-wa="Hi, I want the Try It pack (4 bottles) of Jeffer Dates Drink.">Order on WhatsApp</a>
+      </div>
+      <div class="card price best">
+        <span class="badge">Best for Ramadan</span>
+        <h3>Iftar Family Box</h3>
+        <div class="amount">AED 79 <small>/ 12 bottles</small></div>
+        <ul><li>12 × 350 ml</li><li>Free delivery in Dubai</li><li>Great for gifting</li></ul>
+        <a class="btn btn-wa" href="#" data-wa="Hi, I want the Iftar Family Box (12 bottles) of Jeffer Dates Drink.">Order on WhatsApp</a>
+      </div>
+      <div class="card price">
+        <h3>Office Pack</h3>
+        <div class="amount">AED 149 <small>/ 24 bottles</small></div>
+        <ul><li>24 × 350 ml</li><li>Free UAE delivery</li></ul>
+        <a class="btn btn-wa" href="#" data-wa="Hi, I want the Office Pack (24 bottles) of Jeffer Dates Drink.">Order on WhatsApp</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="reseller">
+  <div class="wrap">
+    <div class="band">
+      <h2>Become a Jeffer reseller in the UAE</h2>
+      <p class="sub">Shops, cafés, and home sellers: get wholesale prices and marketing support.</p>
+      <form id="resellerForm">
+        <label>Full name<input name="name" required autocomplete="name"></label>
+        <label>WhatsApp number<input name="phone" required inputmode="tel" autocomplete="tel"></label>
+        <label>Emirate
+          <select name="emirate" required>
+            <option value="">Choose…</option><option>Dubai</option><option>Abu Dhabi</option><option>Sharjah</option>
+            <option>Ajman</option><option>Ras Al Khaimah</option><option>Fujairah</option><option>Umm Al Quwain</option>
+          </select>
+        </label>
+        <label>Business type
+          <select name="type" required>
+            <option value="">Choose…</option><option>Grocery / supermarket</option><option>Café / restaurant</option><option>Online / home seller</option><option>Other</option>
+          </select>
+        </label>
+        <div class="full"><button class="btn btn-gold" type="submit">Send my interest</button>
+          <div class="note" id="formNote" role="status"></div></div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Questions</h2>
+    <details><summary>How fast is delivery?</summary><p>Same or next day in Dubai. 1–3 days for other emirates.</p></details>
+    <details><summary>How do I pay?</summary><p>Cash on delivery or card link via WhatsApp.</p></details>
+    <details><summary>Where is it made?</summary><p>In Malaysia, by Imperia Asia International.</p></details>
+  </div>
+</section>
+
+<footer>
+  Concept demo built by Arsenius Purbandono · Not affiliated with or endorsed by Imperia Asia · No data is collected on this page.
+</footer>
+
+<a class="btn btn-wa float" href="#" data-wa="Hi, I want to order Jeffer Dates Drink.">WhatsApp</a>
+
+<script>
+  // Demo: no real number. In production, set WA_NUMBER to the Dubai office (e.g. "9715XXXXXXXX").
+  const WA_NUMBER = "";
+  document.querySelectorAll("[data-wa]").forEach(a => {
+    a.addEventListener("click", e => {
+      e.preventDefault();
+      const text = encodeURIComponent(a.dataset.wa);
+      if (WA_NUMBER) window.open(`https://wa.me/${WA_NUMBER}?text=${text}`, "_blank");
+      else alert("Demo: this would open WhatsApp to the Dubai office with the message:\n\n" + a.dataset.wa);
+    });
+  });
+  document.getElementById("resellerForm").addEventListener("submit", e => {
+    e.preventDefault();
+    document.getElementById("formNote").textContent =
+      "Demo only: nothing was sent. In production this goes to the Dubai sales team.";
+    e.target.reset();
+  });
+</script>
+</body>
+</html>
