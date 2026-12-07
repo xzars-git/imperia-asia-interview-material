@@ -1,0 +1,14 @@
+/* No Tailwind preflight, so it doesn't fight MUI's CssBaseline. Utilities win over MUI via layer order. */
+@layer theme, base, mui, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme {
+  --color-ink: #2b1d14;
+  --color-muted: #6f5d50;
+  --color-date: #5b3420;
+  --color-gold: #c9933a;
+  --color-cream: #fbf7f1;
+  --color-line: #eadfd2;
+  --color-wa: #1f8f4e;
+}

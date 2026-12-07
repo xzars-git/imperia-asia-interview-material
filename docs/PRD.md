@@ -32,9 +32,11 @@ Orders are closed on WhatsApp by the sales team. The page doesn't need a cart, a
 |---|---|---|
 | 6 | Dashboard | Last 7/30 days: visits, WhatsApp clicks, click rate, leads, orders, revenue, top campaigns |
 | 7 | Leads | List + status `NEW → CONTACTED → WON / LOST` + notes |
-| 8 | Order log | Sales staff log each WhatsApp order in 10 seconds: pack, qty, emirate, source. This gives real revenue numbers |
-| 9 | Products | Edit price, promo price, badge, active |
-| 10 | Projection | Next 4 weeks of orders and revenue (see §5) |
+| 8 | Order log *(later)* | Sales staff log each WhatsApp order in 10 seconds: pack, qty, emirate, source. This gives real revenue numbers |
+| 9 | Products editor *(later)* | Edit price, promo price, badge, active. In v1, packs are seeded in the database |
+| 10 | Projection | Next week of WhatsApp clicks and leads (see §5); revenue once the order log exists |
+
+Built in v1: features 1–7 and 10. Features 8–9 were cut to keep the first version small.
 
 ## 4. KPIs
 
