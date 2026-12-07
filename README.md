@@ -1,9 +1,9 @@
-﻿# Jeffer Dates Drink â€“ UAE Sales Page (Concept Demo)
+﻿# Jeffer Dates Drink – UAE Sales Page (Concept Demo)
 
 Concept work by Arsenius Purbandono for an interview. Not affiliated with or endorsed by Imperia Asia. Prices are samples.
 
-- **v0 (live):** static `index.html` on S3 + CloudFront â†’ https://d1m216n1vy3ba3.cloudfront.net
-- **v1:** React (MUI + Tailwind) sales page and admin, served by a Go API with SQLite â†’ see [docs/](docs/)
+- **Live:** https://d1m216n1vy3ba3.cloudfront.net
+- **v1:** React (MUI + Tailwind) sales page and admin, Go API on AWS Lambda, DynamoDB. Docs in [docs/](docs/)
 
 ## Architecture (v1)
 
