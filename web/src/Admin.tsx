@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+﻿import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Alert, Button, Card, CardContent, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material'
 import { api } from './api'
 
@@ -18,7 +18,7 @@ export default function Admin() {
   if (authed === null) return null
   return (
     <div className="mx-auto max-w-[1100px] px-4 py-6">
-      <h1 className="m-0 mb-4 text-2xl font-extrabold text-date">Jeffer UAE · Admin</h1>
+      <h1 className="m-0 mb-4 text-2xl font-semibold text-ink">Jeffer UAE Â· Admin</h1>
       {authed ? <><Stats /><Leads /></> : <Login onDone={() => setAuthed(true)} />}
     </div>
   )
@@ -68,8 +68,8 @@ function Stats() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {kpis.map(([label, value]) => (
           <Card key={label} variant="outlined"><CardContent>
-            <div className="text-sm text-muted">{label}</div>
-            <div className="text-3xl font-extrabold">{value}</div>
+            <div className="text-sm text-ink-muted">{label}</div>
+            <div className="text-3xl font-semibold">{value}</div>
           </CardContent></Card>
         ))}
       </div>
@@ -77,19 +77,19 @@ function Stats() {
       <Card variant="outlined" sx={{ mt: 3 }}><CardContent>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="m-0 text-lg font-bold text-date">Next week projection</h2>
-            <p className="m-0 text-sm text-muted">Average of the last 4 full weeks × seasonal factor (e.g. 1.8 for Ramadan)</p>
+            <h2 className="m-0 text-lg font-semibold text-ink">Next week projection</h2>
+            <p className="m-0 text-sm text-ink-muted">Average of the last 4 full weeks Ã— seasonal factor (e.g. 1.8 for Ramadan)</p>
           </div>
           <TextField size="small" type="number" label="Seasonal factor" value={factor}
             onChange={e => setFactor(e.target.value)} slotProps={{ htmlInput: { min: 0.1, max: 5, step: 0.1 } }} sx={{ width: 150 }} />
         </div>
         <div className="mt-3 flex gap-8">
-          <div><div className="text-sm text-muted">WhatsApp clicks</div><div className="text-2xl font-bold">{proj(d.projection.wa_clicks)}</div></div>
-          <div><div className="text-sm text-muted">Reseller leads</div><div className="text-2xl font-bold">{proj(d.projection.leads)}</div></div>
+          <div><div className="text-sm text-ink-muted">WhatsApp clicks</div><div className="text-2xl font-semibold">{proj(d.projection.wa_clicks)}</div></div>
+          <div><div className="text-sm text-ink-muted">Reseller leads</div><div className="text-2xl font-semibold">{proj(d.projection.leads)}</div></div>
         </div>
       </CardContent></Card>
 
-      <h2 className="mb-2 mt-6 text-lg font-bold text-date">By traffic source (UTM)</h2>
+      <h2 className="mb-2 mt-6 text-lg font-semibold text-ink">By traffic source (UTM)</h2>
       <Card variant="outlined" sx={{ overflowX: 'auto' }}>
         <Table size="small">
           <TableHead><TableRow><TableCell>Source</TableCell><TableCell align="right">Visits</TableCell><TableCell align="right">WhatsApp clicks</TableCell><TableCell align="right">Leads</TableCell></TableRow></TableHead>
@@ -118,7 +118,7 @@ function Leads() {
 
   return (
     <>
-      <h2 className="mb-2 mt-6 text-lg font-bold text-date">Reseller leads</h2>
+      <h2 className="mb-2 mt-6 text-lg font-semibold text-ink">Reseller leads</h2>
       <Card variant="outlined" sx={{ overflowX: 'auto' }}>
         <Table size="small">
           <TableHead><TableRow>

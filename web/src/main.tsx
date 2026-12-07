@@ -7,14 +7,23 @@ import Admin from './Admin'
 
 const theme = createTheme({
   palette: {
-    primary: { main: '#5b3420' },
-    secondary: { main: '#c9933a', contrastText: '#fff' },
-    success: { main: '#1f8f4e' },
+    primary: { main: '#3a2214' },
+    secondary: { main: '#187a42', contrastText: '#fff' },
+    success: { main: '#187a42' },
     background: { default: '#fbf7f1' },
-    text: { primary: '#2b1d14', secondary: '#6f5d50' },
+    text: { primary: '#3a2214', secondary: '#66513f' },
   },
-  shape: { borderRadius: 14 },
-  typography: { fontFamily: 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', button: { textTransform: 'none', fontWeight: 700 } },
+  shape: { borderRadius: 12 },
+  breakpoints: { values: { xs: 0, sm: 600, md: 735, lg: 1069, xl: 1441 } },
+  typography: {
+    fontFamily: '-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif',
+    fontWeightBold: 600,
+    button: { textTransform: 'none', fontWeight: 600 },
+  },
+  components: {
+    // Hover is the fastest thing on the page: 100ms on the standard curve.
+    MuiButtonBase: { styleOverrides: { root: { transition: 'background-color 100ms cubic-bezier(0.4,0,0.6,1), color 100ms cubic-bezier(0.4,0,0.6,1)' } } },
+  },
 })
 
 createRoot(document.getElementById('root')!).render(
