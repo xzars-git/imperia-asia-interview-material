@@ -3,3 +3,4 @@ api/dist/
 api/*.db*
 api/*.exe
 api/jeffer-api
+deploy/

@@ -8,7 +8,7 @@ type Dashboard = {
   projection: { factor: number; wa_clicks: number | null; leads: number | null }
 }
 type Lead = {
-  id: number; full_name: string; whatsapp: string; emirate: string; business_type: string
+  id: string; full_name: string; whatsapp: string; emirate: string; business_type: string
   status: string; notes: string; utm_source: string; created_at: string
 }
 
@@ -113,7 +113,7 @@ function Leads() {
   const save = (l: Lead, patch: Partial<Lead>) => {
     const next = { ...l, ...patch }
     setLeads(ls => ls.map(x => (x.id === l.id ? next : x)))
-    api(`/api/admin/leads/${l.id}`, { method: 'PATCH', body: JSON.stringify({ status: next.status, notes: next.notes }) }).catch(load)
+    api(`/api/admin/leads/${encodeURIComponent(l.id)}`, { method: 'PATCH', body: JSON.stringify({ status: next.status, notes: next.notes }) }).catch(load)
   }
 
   return (

@@ -1,14 +1,19 @@
 // Jeffer Dates Drink sales page API: products, reseller leads, click tracking, admin dashboard.
-// Serves the React build from ./dist (embedded) on the same port.
+// Runs on AWS Lambda (Function URL) when AWS_LAMBDA_FUNCTION_NAME is set, otherwise as a local
+// HTTP server that also serves the React build from ./dist. Data lives in one DynamoDB table
+// (TABLE_NAME, keys pk/sk as strings).
 package main
 
 import (
+	"context"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
-	"database/sql"
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"log"
 	"net"
@@ -20,22 +25,41 @@ import (
 	"sync"
 	"time"
 
-	_ "modernc.org/sqlite"
+	"github.com/aws/aws-lambda-go/lambda"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
 )
 
 //go:embed all:dist
 var dist embed.FS
 
+const tsLayout = "2006-01-02T15:04:05.000Z" // fixed width, so sort keys order correctly as strings
+
 var (
-	db        *sql.DB
-	adminPass = os.Getenv("ADMIN_PASSWORD")
-	sessions  sync.Map // token -> expiry; ponytail: in-memory, admins log in again after restart
-	phoneRe   = regexp.MustCompile(`^\+?[0-9]{8,15}$`)
-	emirates  = set("Dubai", "Abu Dhabi", "Sharjah", "Ajman", "Ras Al Khaimah", "Fujairah", "Umm Al Quwain")
-	bizTypes  = set("Grocery / supermarket", "Café / restaurant", "Online / home seller", "Other")
-	events    = set("page_view", "wa_click", "lead_submit")
-	statuses  = set("NEW", "CONTACTED", "WON", "LOST")
+	ddb        *dynamodb.Client
+	table      = envOr("TABLE_NAME", "jeffer")
+	adminPass  = os.Getenv("ADMIN_PASSWORD")
+	onLambda   = os.Getenv("AWS_LAMBDA_FUNCTION_NAME") != ""
+	sessionKey []byte
+	phoneRe    = regexp.MustCompile(`^\+?[0-9]{8,15}$`)
+	emirates   = set("Dubai", "Abu Dhabi", "Sharjah", "Ajman", "Ras Al Khaimah", "Fujairah", "Umm Al Quwain")
+	bizTypes   = set("Grocery / supermarket", "Café / restaurant", "Online / home seller", "Other")
+	events     = set("page_view", "wa_click", "lead_submit")
+	statuses   = set("NEW", "CONTACTED", "WON", "LOST")
 )
+
+// ponytail: packs live in code; move to the table when the product editor is built.
+var catalog = []Product{
+	{"JDD-4", "Try it", 4, 2900, nil, nil, []string{"4 × 350 ml", "Delivery in Dubai"}},
+	{"JDD-12", "Iftar Family Box", 12, 7900, ptr(9600), ptr("Best for Ramadan"), []string{"12 × 350 ml", "Free delivery in Dubai", "Great for gifting"}},
+	{"JDD-24", "Office Pack", 24, 14900, nil, nil, []string{"24 × 350 ml", "Free UAE delivery"}},
+}
+
+func ptr[T any](v T) *T { return &v }
 
 func set(v ...string) map[string]bool {
 	m := map[string]bool{}
@@ -45,33 +69,21 @@ func set(v ...string) map[string]bool {
 	return m
 }
 
-const schema = `
-CREATE TABLE IF NOT EXISTS products(sku TEXT PRIMARY KEY, name TEXT, bottle_count INT, price_fils INT,
-  compare_at_fils INT, badge TEXT, perks TEXT, active INT DEFAULT 1, sort_order INT);
-CREATE TABLE IF NOT EXISTS leads(id INTEGER PRIMARY KEY, full_name TEXT, whatsapp TEXT, emirate TEXT,
-  business_type TEXT, status TEXT DEFAULT 'NEW', notes TEXT DEFAULT '', utm_source TEXT, utm_campaign TEXT,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
-CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, session_id TEXT, event TEXT, cta_id TEXT,
-  utm_source TEXT, utm_campaign TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
-CREATE INDEX IF NOT EXISTS leads_created ON leads(created_at);
-CREATE INDEX IF NOT EXISTS events_created ON events(created_at, event);
-INSERT OR IGNORE INTO products VALUES
-  ('JDD-4','Try it',4,2900,NULL,NULL,'4 × 350 ml|Delivery in Dubai',1,1),
-  ('JDD-12','Iftar Family Box',12,7900,9600,'Best for Ramadan','12 × 350 ml|Free delivery in Dubai|Great for gifting',1,2),
-  ('JDD-24','Office Pack',24,14900,NULL,NULL,'24 × 350 ml|Free UAE delivery',1,3);`
-
 func main() {
-	var err error
-	if db, err = sql.Open("sqlite", "file:jeffer.db?_pragma=busy_timeout(5000)"); err != nil {
+	cfg, err := config.LoadDefaultConfig(context.Background())
+	if err != nil {
 		log.Fatal(err)
 	}
-	db.SetMaxOpenConns(1)
-	if _, err = db.Exec(schema); err != nil {
-		log.Fatal(err)
-	}
+	ddb = dynamodb.NewFromConfig(cfg, func(o *dynamodb.Options) {
+		if ep := os.Getenv("DYNAMO_ENDPOINT"); ep != "" { // DynamoDB Local for development
+			o.BaseEndpoint = aws.String(ep)
+		}
+	})
 	if adminPass == "" {
 		log.Println("ADMIN_PASSWORD not set: admin login is disabled")
 	}
+	k := sha256.Sum256([]byte("jeffer-session:" + adminPass))
+	sessionKey = k[:]
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/products", products)
@@ -82,6 +94,10 @@ func main() {
 	mux.HandleFunc("GET /api/admin/leads", admin(listLeads))
 	mux.HandleFunc("PATCH /api/admin/leads/{id}", admin(updateLead))
 
+	if onLambda { // CloudFront serves the frontend from S3; Lambda only answers /api/*
+		lambda.Start(httpadapter.NewV2(mux).ProxyWithContext)
+		return
+	}
 	site, _ := fs.Sub(dist, "dist")
 	files := http.FileServerFS(site)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -90,7 +106,6 @@ func main() {
 		}
 		files.ServeHTTP(w, r)
 	})
-
 	addr := ":" + envOr("PORT", "8080")
 	log.Println("listening on", addr)
 	log.Fatal(http.ListenAndServe(addr, mux))
@@ -115,17 +130,39 @@ func readJSON(r *http.Request, v any) error {
 	return json.NewDecoder(http.MaxBytesReader(nil, r.Body, 8<<10)).Decode(v)
 }
 
+func cut(s string) string {
+	if len(s) > 64 {
+		return s[:64]
+	}
+	return s
+}
+
+// newSK: timestamp plus random suffix, unique and time-ordered.
+func newSK(t time.Time) string {
+	b := make([]byte, 3)
+	rand.Read(b)
+	return t.UTC().Format(tsLayout) + "_" + hex.EncodeToString(b)
+}
+
 // ---- rate limit: 30 requests per minute per IP on public POSTs ----
-// ponytail: fixed window in memory, single instance only; use API Gateway throttling when deployed.
+// ponytail: per Lambda instance and X-Forwarded-For can be spoofed; add AWS WAF rate rules if abused.
 var (
 	hitsMu sync.Mutex
 	hits   = map[string]int{}
 	window = time.Now().Unix() / 60
 )
 
+func clientIP(r *http.Request) string {
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		return strings.TrimSpace(strings.Split(xff, ",")[0])
+	}
+	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	return ip
+}
+
 func limit(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+		ip := clientIP(r)
 		hitsMu.Lock()
 		if now := time.Now().Unix() / 60; now != window {
 			window, hits = now, map[string]int{}
@@ -154,35 +191,21 @@ type Product struct {
 }
 
 func products(w http.ResponseWriter, r *http.Request) {
-	rows, err := db.Query(`SELECT sku,name,bottle_count,price_fils,compare_at_fils,badge,perks FROM products WHERE active=1 ORDER BY sort_order`)
-	if err != nil {
-		fail(w, 500, "db error")
-		return
-	}
-	defer rows.Close()
-	out := []Product{}
-	for rows.Next() {
-		var p Product
-		var perks string
-		rows.Scan(&p.SKU, &p.Name, &p.Bottles, &p.Price, &p.CompareAt, &p.Badge, &perks)
-		p.Perks = strings.Split(perks, "|")
-		out = append(out, p)
-	}
 	w.Header().Set("Cache-Control", "public, max-age=60")
-	writeJSON(w, 200, out)
+	writeJSON(w, 200, catalog)
 }
 
 type Lead struct {
-	ID          int64  `json:"id"`
-	FullName    string `json:"full_name"`
-	WhatsApp    string `json:"whatsapp"`
-	Emirate     string `json:"emirate"`
-	Business    string `json:"business_type"`
-	Status      string `json:"status"`
-	Notes       string `json:"notes"`
-	UTMSource   string `json:"utm_source"`
-	UTMCampaign string `json:"utm_campaign"`
-	CreatedAt   string `json:"created_at"`
+	ID          string `json:"id" dynamodbav:"sk"`
+	FullName    string `json:"full_name" dynamodbav:"full_name"`
+	WhatsApp    string `json:"whatsapp" dynamodbav:"whatsapp"`
+	Emirate     string `json:"emirate" dynamodbav:"emirate"`
+	Business    string `json:"business_type" dynamodbav:"business_type"`
+	Status      string `json:"status" dynamodbav:"status"`
+	Notes       string `json:"notes" dynamodbav:"notes"`
+	UTMSource   string `json:"utm_source" dynamodbav:"utm_source"`
+	UTMCampaign string `json:"utm_campaign" dynamodbav:"utm_campaign"`
+	CreatedAt   string `json:"created_at" dynamodbav:"-"`
 }
 
 func validateLead(l *Lead) string {
@@ -201,6 +224,16 @@ func validateLead(l *Lead) string {
 	return ""
 }
 
+func put(ctx context.Context, pk string, v any) error {
+	item, err := attributevalue.MarshalMap(v)
+	if err != nil {
+		return err
+	}
+	item["pk"] = &types.AttributeValueMemberS{Value: pk}
+	_, err = ddb.PutItem(ctx, &dynamodb.PutItemInput{TableName: &table, Item: item})
+	return err
+}
+
 func createLead(w http.ResponseWriter, r *http.Request) {
 	var l Lead
 	if readJSON(r, &l) != nil {
@@ -211,20 +244,23 @@ func createLead(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, msg)
 		return
 	}
-	_, err := db.Exec(`INSERT INTO leads(full_name,whatsapp,emirate,business_type,utm_source,utm_campaign) VALUES(?,?,?,?,?,?)`,
-		l.FullName, l.WhatsApp, l.Emirate, l.Business, cut(l.UTMSource), cut(l.UTMCampaign))
-	if err != nil {
-		fail(w, 500, "db error")
+	l.ID, l.Status, l.Notes = newSK(time.Now()), "NEW", ""
+	l.UTMSource, l.UTMCampaign = cut(l.UTMSource), cut(l.UTMCampaign)
+	if err := put(r.Context(), "LEAD", l); err != nil {
+		log.Println("put lead:", err)
+		fail(w, 500, "could not save, please try again")
 		return
 	}
 	writeJSON(w, 201, map[string]bool{"ok": true})
 }
 
-func cut(s string) string {
-	if len(s) > 64 {
-		return s[:64]
-	}
-	return s
+type Event struct {
+	SK          string `dynamodbav:"sk"`
+	SessionID   string `dynamodbav:"session_id"`
+	Event       string `dynamodbav:"event"`
+	CtaID       string `dynamodbav:"cta_id"`
+	UTMSource   string `dynamodbav:"utm_source"`
+	UTMCampaign string `dynamodbav:"utm_campaign"`
 }
 
 func createEvent(w http.ResponseWriter, r *http.Request) {
@@ -233,12 +269,52 @@ func createEvent(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "invalid event")
 		return
 	}
-	db.Exec(`INSERT INTO events(session_id,event,cta_id,utm_source,utm_campaign) VALUES(?,?,?,?,?)`,
-		cut(e.SessionID), e.Event, cut(e.CtaID), cut(e.UTMSource), cut(e.UTMCampaign))
+	err := put(r.Context(), "EVENT", Event{newSK(time.Now()), cut(e.SessionID), e.Event, cut(e.CtaID), cut(e.UTMSource), cut(e.UTMCampaign)})
+	if err != nil {
+		log.Println("put event:", err)
+	}
 	w.WriteHeader(204)
 }
 
-// ---- admin ----
+// query returns all items of one partition with sk >= from, newest first when desc.
+func query[T any](ctx context.Context, pk, from string, desc bool, max int) ([]T, error) {
+	var out []T
+	in := &dynamodb.QueryInput{
+		TableName:                 &table,
+		KeyConditionExpression:    aws.String("pk = :p AND sk >= :f"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":p": &types.AttributeValueMemberS{Value: pk}, ":f": &types.AttributeValueMemberS{Value: from}},
+		ScanIndexForward:          aws.Bool(!desc),
+	}
+	for p := dynamodb.NewQueryPaginator(ddb, in); p.HasMorePages() && (max == 0 || len(out) < max); {
+		page, err := p.NextPage(ctx)
+		if err != nil {
+			return nil, err
+		}
+		var items []T
+		if err := attributevalue.UnmarshalListOfMaps(page.Items, &items); err != nil {
+			return nil, err
+		}
+		out = append(out, items...)
+	}
+	if max > 0 && len(out) > max {
+		out = out[:max]
+	}
+	return out, nil
+}
+
+// ---- admin: stateless signed session cookie, so it survives Lambda cold starts ----
+
+func sign(exp int64) string {
+	m := hmac.New(sha256.New, sessionKey)
+	m.Write([]byte(strconv.FormatInt(exp, 10)))
+	return strconv.FormatInt(exp, 10) + "." + hex.EncodeToString(m.Sum(nil))
+}
+
+func validToken(tok string) bool {
+	exp, _, ok := strings.Cut(tok, ".")
+	n, err := strconv.ParseInt(exp, 10, 64)
+	return ok && err == nil && time.Now().Unix() < n && hmac.Equal([]byte(sign(n)), []byte(tok))
+}
 
 func login(w http.ResponseWriter, r *http.Request) {
 	var body struct{ Password string }
@@ -247,23 +323,17 @@ func login(w http.ResponseWriter, r *http.Request) {
 		fail(w, 401, "wrong password")
 		return
 	}
-	b := make([]byte, 32)
-	rand.Read(b)
-	token := hex.EncodeToString(b)
-	sessions.Store(token, time.Now().Add(12*time.Hour))
-	http.SetCookie(w, &http.Cookie{Name: "admin", Value: token, Path: "/api/admin", HttpOnly: true,
-		SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil, MaxAge: 12 * 3600})
+	http.SetCookie(w, &http.Cookie{Name: "admin", Value: sign(time.Now().Add(12 * time.Hour).Unix()), Path: "/api/admin",
+		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: onLambda || r.TLS != nil, MaxAge: 12 * 3600})
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
 func admin(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		c, err := r.Cookie("admin")
-		if err == nil {
-			if exp, ok := sessions.Load(c.Value); ok && time.Now().Before(exp.(time.Time)) {
-				h(w, r)
-				return
-			}
+		if c, err := r.Cookie("admin"); err == nil && validToken(c.Value) {
+			w.Header().Set("Cache-Control", "no-store")
+			h(w, r)
+			return
 		}
 		fail(w, 401, "login required")
 	}
@@ -285,56 +355,101 @@ func dashboard(w http.ResponseWriter, r *http.Request) {
 	if err != nil || factor <= 0 || factor > 5 {
 		factor = 1
 	}
-	since := time.Now().UTC().AddDate(0, 0, -days).Format("2006-01-02 15:04:05")
+	now := time.Now().UTC()
+	since := now.AddDate(0, 0, -max(days, 28)).Format(tsLayout) // 28 days also feeds the projection
+	cutoff := now.AddDate(0, 0, -days).Format(tsLayout)
 
-	bySource := []SourceRow{}
-	rows, err := db.Query(`
-	  SELECT src, SUM(v), SUM(c), SUM(l) FROM (
-	    SELECT COALESCE(NULLIF(utm_source,''),'direct') src, event='page_view' v, event='wa_click' c, 0 l FROM events WHERE created_at>=?
-	    UNION ALL
-	    SELECT COALESCE(NULLIF(utm_source,''),'direct'), 0, 0, 1 FROM leads WHERE created_at>=?)
-	  GROUP BY src ORDER BY SUM(c)+SUM(l) DESC`, since, since)
-	if err != nil {
+	evs, err1 := query[Event](r.Context(), "EVENT", since, false, 0)
+	leads, err2 := query[Lead](r.Context(), "LEAD", since, false, 0)
+	if err := errors.Join(err1, err2); err != nil {
+		log.Println("dashboard:", err)
 		fail(w, 500, "db error")
 		return
 	}
-	var visits, clicks, leads int
-	for rows.Next() {
-		var s SourceRow
-		rows.Scan(&s.Source, &s.Visits, &s.Clicks, &s.Leads)
-		visits, clicks, leads = visits+s.Visits, clicks+s.Clicks, leads+s.Leads
-		bySource = append(bySource, s)
-	}
-	rows.Close()
 
+	rows := map[string]*SourceRow{}
+	row := func(src string) *SourceRow {
+		if src == "" {
+			src = "direct"
+		}
+		if rows[src] == nil {
+			rows[src] = &SourceRow{Source: src}
+		}
+		return rows[src]
+	}
+	var visits, clicks, nLeads int
+	var clickTimes, leadTimes []string
+	for _, e := range evs {
+		if e.Event == "wa_click" {
+			clickTimes = append(clickTimes, e.SK)
+		}
+		if e.SK < cutoff {
+			continue
+		}
+		switch e.Event {
+		case "page_view":
+			visits++
+			row(e.UTMSource).Visits++
+		case "wa_click":
+			clicks++
+			row(e.UTMSource).Clicks++
+		}
+	}
+	for _, l := range leads {
+		leadTimes = append(leadTimes, l.ID)
+		if l.ID >= cutoff {
+			nLeads++
+			row(l.UTMSource).Leads++
+		}
+	}
+	bySource := []SourceRow{}
+	for _, s := range rows {
+		bySource = append(bySource, *s)
+	}
 	ctr := 0.0
 	if visits > 0 {
 		ctr = float64(clicks) / float64(visits)
 	}
+	first := firstSeen(r.Context())
 	writeJSON(w, 200, map[string]any{
-		"days": days, "visits": visits, "wa_clicks": clicks, "click_rate": ctr, "leads": leads,
-		"by_source":  bySource,
-		"projection": map[string]any{"factor": factor, "wa_clicks": project(weekly("events WHERE event='wa_click'"), factor), "leads": project(weekly("leads WHERE 1=1"), factor)},
+		"days": days, "visits": visits, "wa_clicks": clicks, "click_rate": ctr, "leads": nLeads, "by_source": bySource,
+		"projection": map[string]any{"factor": factor,
+			"wa_clicks": project(weekly(clickTimes, first, now), factor),
+			"leads":     project(weekly(leadTimes, first, now), factor)},
 	})
 }
 
-// weekly returns counts for the last 4 full weeks, oldest first, or fewer if data is younger.
-func weekly(from string) []int {
-	var first sql.NullString
-	db.QueryRow(`SELECT MIN(created_at) FROM ` + from).Scan(&first)
-	if !first.Valid {
-		return nil
+// firstSeen is the oldest event's time: weeks before it are "no data", not "zero".
+func firstSeen(ctx context.Context) time.Time {
+	out, err := ddb.Query(ctx, &dynamodb.QueryInput{
+		TableName: &table, Limit: aws.Int32(1), ScanIndexForward: aws.Bool(true),
+		KeyConditionExpression:    aws.String("pk = :p"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":p": &types.AttributeValueMemberS{Value: "EVENT"}},
+	})
+	if err != nil || len(out.Items) == 0 {
+		return time.Now()
 	}
-	start, _ := time.Parse("2006-01-02 15:04:05", first.String)
-	now := time.Now().UTC()
+	var e Event
+	attributevalue.UnmarshalMap(out.Items[0], &e)
+	t, _ := time.Parse(tsLayout, e.SK[:len(tsLayout)])
+	return t
+}
+
+// weekly counts timestamps (sort keys) per full week for the last 4 weeks, oldest first,
+// skipping weeks that started before data collection began.
+func weekly(stamps []string, first, now time.Time) []int {
 	var out []int
 	for i := 4; i >= 1; i-- {
 		a, b := now.AddDate(0, 0, -7*i), now.AddDate(0, 0, -7*(i-1))
-		if b.Before(start) || b.Sub(start) < 7*24*time.Hour {
-			continue // week not fully covered by data
+		if a.Before(first) {
+			continue
 		}
-		var n int
-		db.QueryRow(`SELECT COUNT(*) FROM `+from+` AND created_at>=? AND created_at<?`, a.Format("2006-01-02 15:04:05"), b.Format("2006-01-02 15:04:05")).Scan(&n)
+		from, to, n := a.Format(tsLayout), b.Format(tsLayout), 0
+		for _, s := range stamps {
+			if s >= from && s < to {
+				n++
+			}
+		}
 		out = append(out, n)
 	}
 	return out
@@ -354,19 +469,19 @@ func project(weeks []int, factor float64) *int {
 }
 
 func listLeads(w http.ResponseWriter, r *http.Request) {
-	rows, err := db.Query(`SELECT id,full_name,whatsapp,emirate,business_type,status,notes,COALESCE(utm_source,''),COALESCE(utm_campaign,''),created_at FROM leads ORDER BY id DESC LIMIT 500`)
+	leads, err := query[Lead](r.Context(), "LEAD", "0", true, 500) // "0" sorts before every timestamp; DynamoDB rejects ""
 	if err != nil {
+		log.Println("list leads:", err)
 		fail(w, 500, "db error")
 		return
 	}
-	defer rows.Close()
-	out := []Lead{}
-	for rows.Next() {
-		var l Lead
-		rows.Scan(&l.ID, &l.FullName, &l.WhatsApp, &l.Emirate, &l.Business, &l.Status, &l.Notes, &l.UTMSource, &l.UTMCampaign, &l.CreatedAt)
-		out = append(out, l)
+	for i := range leads {
+		leads[i].CreatedAt = leads[i].ID[:10]
 	}
-	writeJSON(w, 200, out)
+	if leads == nil {
+		leads = []Lead{}
+	}
+	writeJSON(w, 200, leads)
 }
 
 func updateLead(w http.ResponseWriter, r *http.Request) {
@@ -375,9 +490,23 @@ func updateLead(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "invalid status or notes")
 		return
 	}
-	res, err := db.Exec(`UPDATE leads SET status=?, notes=? WHERE id=?`, body.Status, body.Notes, r.PathValue("id"))
-	if n, _ := res.RowsAffected(); err != nil || n == 0 {
+	_, err := ddb.UpdateItem(r.Context(), &dynamodb.UpdateItemInput{
+		TableName: &table,
+		Key: map[string]types.AttributeValue{
+			"pk": &types.AttributeValueMemberS{Value: "LEAD"}, "sk": &types.AttributeValueMemberS{Value: r.PathValue("id")}},
+		UpdateExpression:          aws.String("SET #s = :s, notes = :n"),
+		ConditionExpression:       aws.String("attribute_exists(pk)"),
+		ExpressionAttributeNames:  map[string]string{"#s": "status"},
+		ExpressionAttributeValues: map[string]types.AttributeValue{":s": &types.AttributeValueMemberS{Value: body.Status}, ":n": &types.AttributeValueMemberS{Value: body.Notes}},
+	})
+	var missing *types.ConditionalCheckFailedException
+	if errors.As(err, &missing) {
 		fail(w, 404, "lead not found")
+		return
+	}
+	if err != nil {
+		log.Println("update lead:", err)
+		fail(w, 500, "db error")
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
