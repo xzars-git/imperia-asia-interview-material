@@ -113,7 +113,15 @@ func main() {
 	site, _ := fs.Sub(dist, "dist")
 	files := http.FileServerFS(site)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if _, err := fs.Stat(site, strings.TrimPrefix(r.URL.Path, "/")); err != nil || r.URL.Path == "/" {
+		_, err := fs.Stat(site, strings.TrimPrefix(r.URL.Path, "/"))
+		if err != nil && r.URL.Path != "/" && !strings.HasPrefix(r.URL.Path, "/admin") {
+			page, _ := fs.ReadFile(site, "index.html") // the app renders its 404 page; the status says so too
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusNotFound)
+			w.Write(page)
+			return
+		}
+		if err != nil || r.URL.Path == "/" {
 			r.URL.Path = "/" // SPA fallback: /admin and unknown paths get index.html
 		}
 		files.ServeHTTP(w, r)

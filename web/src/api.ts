@@ -33,7 +33,7 @@ export const attribution = {
 
 export function track(event: 'page_view' | 'wa_click' | 'lead_submit', ctaId = '') {
   const { sessionId, utmSource, utmCampaign } = attribution
-  api('/api/events', { method: 'POST', body: JSON.stringify({ sessionId, event, ctaId, utmSource, utmCampaign }) }).catch(() => {})
+  api('/api/events', { method: 'POST', keepalive: true, body: JSON.stringify({ sessionId, event, ctaId, utmSource, utmCampaign }) }).catch(() => {})
 }
 
 // Demo: no real number. Set VITE_WA_NUMBER (e.g. 9715XXXXXXXX) to the Dubai office in production.

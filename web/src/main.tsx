@@ -1,9 +1,9 @@
-import { StrictMode } from 'react'
+import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CssBaseline, StyledEngineProvider, ThemeProvider, createTheme } from '@mui/material'
 import './index.css'
-import SalesPage from './SalesPage'
-import Admin from './Admin'
+import SalesPage, { NotFound } from './SalesPage'
+const Admin = lazy(() => import('./Admin'))
 
 const theme = createTheme({
   palette: {
@@ -31,7 +31,7 @@ createRoot(document.getElementById('root')!).render(
     <StyledEngineProvider enableCssLayer>
       <ThemeProvider theme={theme}>
         <CssBaseline />
-        {location.pathname.startsWith('/admin') ? <Admin /> : <SalesPage />}
+        {location.pathname.startsWith('/admin') ? <Suspense><Admin /></Suspense> : ['/', '/index.html'].includes(location.pathname) ? <SalesPage /> : <NotFound />}
       </ThemeProvider>
     </StyledEngineProvider>
   </StrictMode>,

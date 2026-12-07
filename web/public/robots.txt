@@ -1,0 +1,3 @@
+User-agent: *
+Disallow: /admin
+Sitemap: https://d1m216n1vy3ba3.cloudfront.net/sitemap.xml

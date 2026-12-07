@@ -4,3 +4,5 @@ api/*.db*
 api/*.exe
 api/jeffer-api
 deploy/
+
+web/.shots/
