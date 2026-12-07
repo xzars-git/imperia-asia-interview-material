@@ -3,6 +3,7 @@
 export type Product = {
   sku: string; name: string; bottle_count: number; price_fils: number
   compare_at_fils: number | null; badge: string | null; perks: string[]
+  active: boolean; sort_order: number
 }
 
 export const aed = (fils: number) => `AED ${(fils / 100).toLocaleString('en-AE')}`

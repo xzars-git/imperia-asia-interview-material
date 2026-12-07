@@ -53,3 +53,14 @@ func TestSessionToken(t *testing.T) {
 		t.Error("expired or tampered token accepted")
 	}
 }
+
+func TestMergeProducts(t *testing.T) {
+	saved := []Product{{SKU: "JDD-4", Price: 2500, Active: true, SortOrder: 1}, {SKU: "JDD-24", Active: false, SortOrder: 3}}
+	got := mergeProducts(catalog, saved, true)
+	if len(got) != 2 || got[0].SKU != "JDD-4" || got[0].Price != 2500 || got[1].SKU != "JDD-12" {
+		t.Fatalf("edit must override its SKU, keep the others, and hide inactive: %+v", got)
+	}
+	if len(catalog) != 3 {
+		t.Fatal("catalog was mutated")
+	}
+}

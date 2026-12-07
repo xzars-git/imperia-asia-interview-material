@@ -1,6 +1,6 @@
 # Tech Spec
 
-Status: **v1 built** (sales page + Go API + admin). Items marked *later* were cut to keep v1 small.
+Status: **v2 built**: store-style sales page with cart and checkout, Go API, admin with dashboard, orders, leads and product editor. UI follows nito-design plus Emil Kowalski's apple-design / emil-design-eng skills (glass header, press feedback, strong ease-out).
 
 ## 1. Stack
 
@@ -28,7 +28,9 @@ Status: **v1 built** (sales page + Go API + admin). Items marked *later* were cu
 
 **events**: `id`, `session_id`, `event` (page_view / wa_click / lead_submit), `cta_id`, `utm_source`, `utm_campaign`, `created_at`. No personal data in events.
 
-*Later:* `orders` (staff order log, needed for revenue numbers).
+**orders** (`ORDER` partition): `ref` (JD-XXXXXX), `items` [{`sku`, `name`, `qty`, `unit_price_fils`}], `total_fils` (computed on the server from current prices), `full_name`, `whatsapp`, `emirate`, `address`, `note`, `status` (NEW/CONFIRMED/DELIVERED/CANCELLED), `utm_source`, `utm_campaign`. Cancelled orders are left out of revenue.
+
+**products** (`PRODUCT` partition, sort key = SKU): saved edits are laid over the 3 default packs by SKU.
 
 ## 4. API
 
@@ -41,8 +43,14 @@ Status: **v1 built** (sales page + Go API + admin). Items marked *later* were cu
 | GET | `/api/admin/dashboard?days=7&factor=1` | admin | KPIs, by-source table, next-week projection |
 | GET | `/api/admin/leads` | admin | Lead list |
 | PATCH | `/api/admin/leads/{id}` | admin | Update status/notes |
+| POST | `/api/orders` | – | Cart checkout: `items:[{sku,qty}]` + delivery details → `ref`, `total_fils` |
+| GET | `/api/admin/orders` | admin | Order log (newest first, up to 500) |
+| PATCH | `/api/admin/orders/{id}` | admin | Update order status |
+| GET | `/api/admin/products` | admin | All packs, including hidden ones |
+| PUT | `/api/admin/products/{sku}` | admin | Edit name, price, was-price, badge, perks, on sale, order |
+| POST | `/api/admin/logout` | – | Clears the session cookie |
 
-*Later:* order log API, product editor API.
+The dashboard also returns orders, revenue, average order value, revenue per day and by source, and projects orders and revenue.
 
 ## 5. Projection
 
