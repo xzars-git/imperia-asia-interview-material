@@ -1,4 +1,4 @@
-﻿# Tech Spec
+# Tech Spec
 
 Status: **v1 built** (sales page + Go API + admin). Items marked *later* were cut to keep v1 small.
 
@@ -9,7 +9,7 @@ Status: **v1 built** (sales page + Go API + admin). Items marked *later* were cu
 | Frontend | React + Vite + TypeScript, **MUI** for components, **Tailwind v4** for layout. Tailwind preflight is not loaded, and MUI styles sit in a CSS layer (`StyledEngineProvider enableCssLayer`), so Tailwind utilities win without conflicts |
 | Backend | Go, standard `net/http` (method routing), one file `api/main.go` |
 | Database | DynamoDB, one table `jeffer` (`pk`/`sk` strings: `LEAD` and `EVENT` partitions, time-ordered sort keys), provisioned 5/5 (Always Free) |
-| Hosting | CloudFront: `/*` â†’ private S3 (OAC) with the React build; `/api/*` â†’ Lambda Function URL (Go, `provided.al2023`, arm64). Locally the same binary serves everything on :8080 against DynamoDB Local |
+| Hosting | CloudFront: `/*` → private S3 (OAC) with the React build; `/api/*` → Lambda Function URL (Go, `provided.al2023`, arm64). Locally the same binary serves everything on :8080 against DynamoDB Local |
 
 ## 2. Repo layout
 
@@ -34,10 +34,10 @@ Status: **v1 built** (sales page + Go API + admin). Items marked *later* were cu
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| GET | `/api/products` | â€“ | Active packs (cached 60 s) |
-| POST | `/api/leads` | â€“ | Reseller form, validated on the server |
-| POST | `/api/events` | â€“ | Tracking |
-| POST | `/api/admin/login` | â€“ | Password â†’ HttpOnly session cookie |
+| GET | `/api/products` | – | Active packs (cached 60 s) |
+| POST | `/api/leads` | – | Reseller form, validated on the server |
+| POST | `/api/events` | – | Tracking |
+| POST | `/api/admin/login` | – | Password → HttpOnly session cookie |
 | GET | `/api/admin/dashboard?days=7&factor=1` | admin | KPIs, by-source table, next-week projection |
 | GET | `/api/admin/leads` | admin | Lead list |
 | PATCH | `/api/admin/leads/{id}` | admin | Update status/notes |
@@ -46,7 +46,7 @@ Status: **v1 built** (sales page + Go API + admin). Items marked *later* were cu
 
 ## 5. Projection
 
-`next week = average of the last 4 full weeks Ã— seasonal factor`, for WhatsApp clicks and leads. Fewer than 2 full weeks of data â†’ "Not enough data".
+`next week = average of the last 4 full weeks × seasonal factor`, for WhatsApp clicks and leads. Fewer than 2 full weeks of data → "Not enough data".
 
 ## 6. Security (in v1)
 
